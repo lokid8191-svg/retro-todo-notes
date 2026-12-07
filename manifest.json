@@ -3,6 +3,7 @@
   "short_name": "일정할일",
   "description": "레트로 노트에 일정과 할 일을 적어 두는 나만의 달력",
   "lang": "ko",
+  "id": "/retro-todo-notes/",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
