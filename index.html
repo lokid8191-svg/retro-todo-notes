@@ -534,21 +534,22 @@
   /* 아주 좁은 화면(접힌 폴드 등): 장식용 창 버튼을 접고 글자를 조금 줄여
      제목·가운데 월 이동·오른쪽 버튼이 서로 겹치지 않게 */
   @media (max-width: 360px) {
-    .dots {
-      display: none;
+    .titlebar {
+      padding: 6px 6px 6px 8px;
     }
 
     .tb-left {
-      gap: 0;
+      gap: 4px;
+      padding: 1.5px 5px 1px;
     }
 
     .title-actions {
-      gap: 4px;
+      gap: 3px;
     }
 
     .tbtn {
       font-size: 9px;
-      padding: 1px 5px 2px;
+      padding: 1px 4px 2px;
     }
 
     .month-nav {
@@ -557,6 +558,21 @@
 
     .month-label {
       font-size: 9.5px;
+    }
+  }
+
+  @media (max-width: 330px) {
+    .dots {
+      display: none;
+    }
+
+    .title-actions {
+      gap: 2px;
+    }
+
+    .tbtn {
+      font-size: 8.5px;
+      padding: 1px 3px 2px;
     }
   }
 
