@@ -1,6 +1,6 @@
 {
-  "name": "일정 & 할 일",
-  "short_name": "일정할일",
+  "name": "Task",
+  "short_name": "Task",
   "description": "레트로 노트에 일정과 할 일을 적어 두는 나만의 달력",
   "lang": "ko",
   "id": "/retro-todo-notes/",

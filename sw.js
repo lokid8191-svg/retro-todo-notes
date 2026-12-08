@@ -1,5 +1,5 @@
-/* 일정 & 할 일 — 오프라인에서도 열리고 앱처럼 설치되게 하는 서비스 워커 */
-const CACHE = "todo-notes-v1";
+/* Task — 오프라인에서도 열리고 앱처럼 설치되게 하는 서비스 워커 */
+const CACHE = "todo-notes-v2";
 const ASSETS = [
   "./",
   "./index.html",

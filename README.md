@@ -1,4 +1,4 @@
-# 일정 & 할 일 (retro todo & notes)
+# Task (retro todo & notes)
 
 레트로 윈도우 노트에 날짜별 일정과 할 일을 적어 두는, 폰에 설치해 쓰는 웹앱(PWA)입니다.
 

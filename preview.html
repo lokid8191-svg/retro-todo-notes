@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>preview harness</title>
+<style>
+  body { margin: 0; background: #2a2a2a; color: #eee; font: 12px/1.4 sans-serif; }
+  .row { display: flex; gap: 10px; padding: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .cell { display: flex; flex-direction: column; gap: 4px; }
+  .cap { font-size: 11px; color: #bbb; }
+  .box { position: relative; overflow: hidden; background: #fff; outline: 1px solid #555; }
+  .box iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: top left; display: block; }
+</style>
+</head>
+<body>
+<div class="row" id="row"></div>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+
+  if (q.get('reset') === '1') {
+    Object.keys(localStorage).filter(function (k) { return /^(ev|task|sub):/.test(k); })
+      .forEach(function (k) { localStorage.removeItem(k); });
+  }
+
+  // 샘플 데이터(개인정보 없음) — 레이아웃 판단용
+  if (q.get('seed') === '1') {
+    var sample = {
+      'ev:demo-a': { id: 'demo-a', title: '팀 주간 미팅', due: today, note: '15:00 온라인', calSync: false, calSynced: false, order: 1 },
+      'ev:demo-b': { id: 'demo-b', title: '치과 예약', due: today, note: '19:30 탄현역 근처', calSync: false, calSynced: false, order: 2 },
+      'ev:demo-c': { id: 'demo-c', title: '블로그 초안 다듬기', due: today, note: '', calSync: false, calSynced: false, order: 3 },
+      'sub:demo-1': { id: 'demo-1', eventId: '', title: '레오 산책 30분', done: false, date: today, createdAt: 1 },
+      'sub:demo-2': { id: 'demo-2', eventId: '', title: '분리수거 내놓기', done: false, date: today, createdAt: 2 },
+      'sub:demo-3': { id: 'demo-3', eventId: '', title: '일본어 일기 쓰기', done: true, date: today, createdAt: 3 },
+      'sub:demo-4': { id: 'demo-4', eventId: '', title: '우유 주문', done: false, date: today, createdAt: 4 },
+      'sub:demo-5': { id: 'demo-5', eventId: 'demo-a', title: '안건 정리', done: false, createdAt: 5 }
+    };
+    Object.keys(sample).forEach(function (k) { localStorage.setItem(k, JSON.stringify(sample[k])); });
+  }
+
+  var only = q.get('only');
+  var sizes = only
+    ? only.split(',').map(function (s) { return s.split('x').map(Number); })
+    : [[673, 829], [344, 882], [390, 844]];
+
+  var maxW = sizes.reduce(function (a, s) { return a + s[0] + 10; }, 20);
+  var maxH = Math.max.apply(null, sizes.map(function (s) { return s[1]; }));
+  var scale = q.get('scale') ? Number(q.get('scale'))
+    : Math.min(1, (innerWidth - 24) / maxW, (innerHeight - 60) / maxH);
+
+  var row = document.getElementById('row');
+  sizes.forEach(function (s, i) {
+    var w = s[0], h = s[1];
+    var cell = document.createElement('div');
+    cell.className = 'cell';
+    var cap = document.createElement('div');
+    cap.className = 'cap';
+    cap.textContent = w + '×' + h;
+    var box = document.createElement('div');
+    box.className = 'box';
+    box.style.width = Math.round(w * scale) + 'px';
+    box.style.height = Math.round(h * scale) + 'px';
+    var f = document.createElement('iframe');
+    f.width = w; f.height = h;
+    f.style.width = w + 'px';
+    f.style.height = h + 'px';
+    f.style.transform = 'scale(' + scale + ')';
+    f.src = 'index.html?v=' + (q.get('v') || Date.now()) + '-' + i;
+    f.setAttribute('aria-label', w + 'x' + h);
+    box.appendChild(f);
+    cell.appendChild(cap);
+    cell.appendChild(box);
+    row.appendChild(cell);
+  });
+})();
+</script>
+</body>
+</html>
