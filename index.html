@@ -213,12 +213,18 @@
     flex: 0 0 auto;
   }
 
+  /* 제목 둘레에 딱 맞는 알약 — 1fr 칸을 다 차지해 검색창처럼 길어지지 않게 */
   .tb-left {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     min-width: 0;
-    justify-self: stretch;
+    flex: 0 0 auto;
+    justify-self: start;
+    padding: 1.5px 7px 1px;
+    background: var(--nt-c);
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
     overflow: hidden;
   }
 
@@ -428,33 +434,56 @@
     flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
-    gap: 2px;
+    /* 동그라미 히트박스(44px)가 ‘2026년 12월’ 버튼과 겹치지 않을 만큼만 띄운다 */
+    gap: 14px;
     justify-self: center;
     min-width: 0;
   }
 
+  /* 작은 동그라미 화살표 — 검은 바탕 · 크림 테두리 · 크림 화살표 (~20px) */
   .month-step {
+    position: relative;
     flex: 0 0 auto;
-    width: 19px;
-    height: 19px;
+    width: var(--edge-size);
+    height: var(--edge-size);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     font-family: inherit;
     font-size: 12px;
     line-height: 1;
-    color: var(--ink);
-    background: var(--paper);
-    border: 1.5px solid var(--ink);
-    border-radius: 6px;
-    box-shadow: 1.5px 1.5px 0 var(--ink);
-    padding: 0 0 1px;
+    color: var(--edge-fg);
+    background: var(--edge-bg);
+    border: 1.5px solid var(--edge-ring);
+    border-radius: 50%;
+    box-shadow: none;
+    padding: 0;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .month-step svg {
+    display: block;
+    width: 9px;
+    height: 9px;
+    pointer-events: none;
+  }
+
+  /* 보이는 원은 작아도 손가락이 닿는 범위는 44×44px */
+  .month-step::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: transparent;
   }
 
   .month-step:active {
-    transform: translate(1.5px, 1.5px);
-    box-shadow: none;
+    background: #2A2320;
   }
 
   .month-label {
@@ -477,12 +506,6 @@
   }
 
   @media (min-width: 640px) {
-    .month-step {
-      width: 21px;
-      height: 21px;
-      font-size: 13px;
-    }
-
     .month-label {
       font-size: 11.5px;
     }
@@ -529,13 +552,7 @@
     }
 
     .month-nav {
-      gap: 1px;
-    }
-
-    .month-step {
-      width: 17px;
-      height: 17px;
-      font-size: 11px;
+      gap: 14px;
     }
 
     .month-label {
@@ -1085,9 +1102,10 @@
     font-size: 12.5px;
   }
   /* ═════════════════════════════════════════════════════════════
-     v5 — 단일 화면 (월 이동은 타이틀바 안, 탭·페이지 인디케이터 없음)
-       위 : 레트로 노트 카드 «가로 레일» (남는 세로 공간의 약 56%, 안쪽만 스크롤)
-       아래: «To-do List» 박스 (남는 세로 공간의 약 44%, 넘칠 때만 안쪽 스크롤)
+     v6 — 위 영역을 좌우 2열로 (세로 스크롤 없이 한 화면)
+       왼쪽: 고른 날짜의 «큰 노트» (날짜 · 일정 · 세부일정 · 메모)
+       오른쪽: 이 달의 일정 목록 «세로 목록» — 안쪽만 스크롤, 누르면 왼쪽 노트가 바뀐다
+       아래 : «To-do List» 박스
      ═════════════════════════════════════════════════════════════ */
   #panel-month {
     display: flex;
@@ -1095,153 +1113,125 @@
     overflow: hidden;
   }
 
-  /* ── 위: 노트 레일 ── */
-  /* v5: 고정 높이(196~234px)를 버리고, 아래 «To-do List» 박스와 남는 세로 공간을
-     1.3 : 1 로 나눠 가진다 → 노트 56% / 할 일 44% 정도로 균형이 맞는다.
-     (예전에는 할 일 박스가 남는 공간을 전부 가져가 위 노트가 작아 보였다) */
-  .note-rail {
+  /* 위(노트+목록) : 아래(To-do List) = 1.3 : 1 */
+  .split {
     flex: 1.3 1 0;
-    height: auto;
-    min-height: 172px;
+    min-height: 0;
     min-width: 0;
     display: flex;
-    align-items: stretch;
-    gap: 10px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    /* 패널 여백만큼은 창 안쪽 끝까지: 다음 노트가 창 테두리까지 걸쳐 보이게 */
-    margin: 0 calc(-1 * var(--edge-pad));
-    padding: 3px var(--edge-pad) 7px;
-    /* 손가락을 따라 자연스럽게 흘러가도록 스냅을 걸지 않는다.
-       (스냅이 있으면 살짝만 밀었을 때 카드가 제자리로 튕겨 뻑뻑하게 느껴졌다) */
-    scroll-snap-type: none;
-    scroll-padding-left: var(--edge-pad);
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    touch-action: pan-x pan-y;
-    cursor: grab;
+    gap: 9px;
   }
 
-  .note-rail::-webkit-scrollbar,
-  .ncbody::-webkit-scrollbar,
-  .tb-body::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* ── 노트 한 장 ── */
-  .ncard {
-    position: relative;
-    flex: 0 0 clamp(150px, 46vw, 200px);
-    width: clamp(150px, 46vw, 200px);
-    height: 100%;
+  /* ── 왼쪽: 고른 날짜의 큰 노트 ── */
+  .bignote {
+    flex: 1 1 0;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     background: var(--nt-a);
     border: 2px solid var(--ink);
-    border-radius: 11px;
+    border-radius: 12px;
     box-shadow: 3px 3px 0 var(--ink);
-    padding: 12px 12px 11px;
-    cursor: pointer;
+    padding: 11px 12px 10px;
     overflow: hidden;
-    touch-action: pan-x pan-y;
-    -webkit-user-drag: none;
-    -webkit-touch-callout: none;
   }
 
-  /* 스와이프/드래그 중에는 글자가 선택되거나 카드가 눌린 것처럼 보이지 않게 */
-  .note-rail.is-dragging {
-    cursor: grabbing;
-    scroll-behavior: auto;
-    user-select: none;
-    -webkit-user-select: none;
-  }
+  .bignote.t2 { background: var(--nt-a); }
+  .bignote.t3 { background: var(--nt-b); }
+  .bignote.t4 { background: var(--nt-c); }
+  .bignote.t5 { background: var(--nt-d); }
+  .bignote.is-today { background: var(--nt-today); }
+  .bignote.is-past { background: var(--nt-past); }
 
-  .note-rail.is-dragging .ncard,
-  .note-rail.is-dragging .ncard * {
-    cursor: grabbing;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  .note-rail.is-dragging .ncard:active {
-    transform: none;
-    box-shadow: 3px 3px 0 var(--ink);
-  }
-
-  .ncard.t2 { background: var(--nt-a); }
-  .ncard.t3 { background: var(--nt-b); }
-  .ncard.t4 { background: var(--nt-c); }
-  .ncard.t5 { background: var(--nt-d); }
-  .ncard.is-today { background: var(--nt-today); }
-  .ncard.is-past { background: var(--nt-past); }
-
-  .ncard.is-past .ncd,
-  .ncard.is-past .ncm b {
+  .bignote.is-past .bnd,
+  .bignote.is-past .bnm b {
     color: var(--ink-2);
   }
 
-  .ncard:active {
+  .bignote[role="button"] {
+    cursor: pointer;
+  }
+
+  .bignote[role="button"]:active {
     transform: translate(2px, 2px);
     box-shadow: 1px 1px 0 var(--ink);
   }
 
-  /* 머리: 12.12 + 요일·월 + TODAY / D-4 뱃지 */
-  .nch {
+  /* 머리: 12.08 + 요일·월 + TODAY / D-4 뱃지 */
+  .bnh {
     flex: 0 0 auto;
     display: flex;
     align-items: flex-start;
-    gap: 4px;
+    gap: 6px;
     min-width: 0;
   }
 
-  .ncd {
+  .bnd {
     flex: 0 0 auto;
     font-family: 'Barlow Condensed', 'Pretendard', sans-serif;
-    font-size: 22px;
+    font-size: clamp(22px, 6.8vw, 30px);
     font-weight: 700;
-    line-height: 0.9;
-    letter-spacing: -0.005em;
+    line-height: 0.88;
+    letter-spacing: -0.01em;
     white-space: nowrap;
   }
 
-  .ncd .nsep {
+  .bnd .nsep {
     opacity: 0.34;
     padding: 0 0.5px;
   }
 
-  .ncm {
+  .bnm {
     flex: 0 1 auto;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding-top: 2.5px;
+    gap: 3px;
+    padding-top: 3px;
     min-width: 0;
+    overflow: hidden;
   }
 
-  .ncm b {
+  .bnm b {
     font-family: var(--mono);
-    font-size: 7px;
+    font-size: 8px;
     font-weight: 700;
     letter-spacing: 0.1em;
     line-height: 1;
   }
 
-  .ncm s {
+  /* 날짜 미정 노트의 머리 — 숫자 대신 ‘미정’ */
+  .bnd.is-tbd {
+    font-size: clamp(15px, 4.6vw, 20px);
+    letter-spacing: -0.02em;
+    line-height: 1.35;
+    padding-top: 2px;
+  }
+
+  .bnm s {
     font-family: var(--mono);
-    font-size: 6.5px;
+    font-size: 7px;
     font-weight: 400;
     letter-spacing: 0.12em;
     line-height: 1;
     text-decoration: none;
     opacity: 0.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  .nctag {
+  /* 좁은 화면에서는 연도를 접어 요일·월 줄이 세 줄로 늘어나지 않게 */
+  @media (max-width: 460px) {
+    .bnm .bny {
+      display: none;
+    }
+  }
+
+  .bntag {
     margin-left: auto;
     flex: 0 0 auto;
     font-family: var(--mono);
-    font-size: 7.5px;
+    font-size: clamp(6.5px, 2vw, 8px);
     font-weight: 700;
     letter-spacing: 0.02em;
     line-height: 1.1;
@@ -1252,20 +1242,20 @@
     padding: 2.5px 4px 1.5px;
   }
 
-  .nctag.solid {
+  .bntag.solid {
     background: var(--ink);
     border-color: var(--ink);
     color: var(--nt-c);
   }
 
-  .nctag.gone {
+  .bntag.gone {
     border-style: dashed;
     border-color: var(--line);
     color: var(--gray);
     background: transparent;
   }
 
-  .nchline {
+  .bnhline {
     flex: 0 0 auto;
     height: 2px;
     margin: 8px -12px 0;
@@ -1273,64 +1263,60 @@
     border-radius: 1px;
   }
 
-  /* 본문 (넘칠 때만 안쪽 세로 스크롤) */
-  .ncbody {
+  /* 본문 — 내용이 아주 많을 때만 안쪽으로 살짝 스크롤 */
+  .bnbody {
     flex: 1 1 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 8px 0 0;
+    gap: 9px;
+    padding: 9px 0 0;
     overflow-y: auto;
-    /* 세로만 카드 안에서 막고, 가로 스와이프는 레일로 넘겨준다
-       (예전 overscroll-behavior: contain 이 가로 스와이프까지 막아 레일이 안 넘어갔다) */
-    overscroll-behavior-y: contain;
-    overscroll-behavior-x: auto;
-    touch-action: pan-x pan-y;
+    overscroll-behavior: contain;
     scrollbar-width: none;
   }
 
-  .ncsec {
+  .bnsec {
     flex: 0 0 auto;
   }
 
-  .ncsec-h {
+  .bnsec-h {
     display: flex;
     align-items: baseline;
     gap: 4px;
-    margin-bottom: 6px;
-    font-size: 8px;
+    margin-bottom: 5px;
+    font-size: 9px;
     font-weight: 800;
     letter-spacing: 0.05em;
     line-height: 1.1;
     color: var(--ink-2);
   }
 
-  .ncsec-h .n {
+  .bnsec-h .n {
     margin-left: auto;
     font-family: var(--mono);
-    font-size: 7px;
+    font-size: 8px;
     font-weight: 600;
     letter-spacing: 0;
     color: var(--gray);
   }
 
-  /* 그날의 캘린더 스케줄 — 작은 레트로 종이 카드 */
-  .nev {
+  /* 그날의 캘린더 스케줄 — 종이 카드 */
+  .bnev {
     background: var(--nt-tk);
     border: 1.5px solid var(--ink);
-    border-radius: 7px;
+    border-radius: 8px;
     box-shadow: 1.5px 1.5px 0 var(--nt-sh);
-    padding: 6px 6px 7px;
+    padding: 7px 8px 8px;
     margin-bottom: 7px;
   }
 
-  .nev:last-child {
+  .bnev:last-child {
     margin-bottom: 0;
   }
 
-  .nev-t {
-    font-size: 10.5px;
+  .bnev-t {
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: -0.03em;
     line-height: 1.25;
@@ -1338,8 +1324,17 @@
     overflow-wrap: anywhere;
   }
 
-  .ncnote {
-    font-size: 8.5px;
+  .bnev-pend {
+    margin-top: 3px;
+    font-family: var(--mono);
+    font-size: 7px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--gray);
+  }
+
+  .bnnote {
+    font-size: 9.5px;
     font-weight: 500;
     line-height: 1.45;
     letter-spacing: -0.015em;
@@ -1347,41 +1342,32 @@
     word-break: keep-all;
     overflow-wrap: anywhere;
     display: -webkit-box;
-    -webkit-line-clamp: 4;
+    -webkit-line-clamp: 5;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
 
-  .ncnote b {
+  .bnnote b {
     display: block;
     margin-bottom: 1px;
-    font-size: 8px;
+    font-size: 8.5px;
     font-weight: 800;
     letter-spacing: -0.02em;
     color: var(--ink);
   }
 
-  .ncnote + .ncnote {
+  .bnnote + .bnnote {
     margin-top: 6px;
   }
 
-  .nev-pend {
-    margin-top: 2px;
-    font-family: var(--mono);
-    font-size: 6.5px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-    color: var(--gray);
-  }
-
   /* 세부일정 — 둥근 레트로 체크 */
-  .ncdet {
+  .bndet {
     display: flex;
     align-items: flex-start;
     gap: 6px;
     width: 100%;
     margin: 0;
-    padding: 4px 0;
+    padding: 5px 0;
     background: none;
     border: 0;
     font-family: inherit;
@@ -1390,10 +1376,10 @@
     cursor: pointer;
   }
 
-  .ncdet i {
+  .bndet i {
     flex: 0 0 auto;
-    width: 13px;
-    height: 13px;
+    width: 14px;
+    height: 14px;
     margin-top: 0.5px;
     border: 2px solid var(--ink);
     border-radius: 4px;
@@ -1403,54 +1389,50 @@
     font-style: normal;
   }
 
-  .ncdet i svg {
+  .bndet i svg {
     width: 9px;
     height: 9px;
     opacity: 0;
     color: var(--nt-c);
   }
 
-  .ncdet.done i {
+  .bndet.done i {
     background: var(--ink);
   }
 
-  .ncdet.done i svg {
+  .bndet.done i svg {
     opacity: 1;
   }
 
-  .ncdet span {
-    font-size: 9px;
+  .bndet span {
+    font-size: 10px;
     line-height: 1.35;
     letter-spacing: -0.02em;
     word-break: keep-all;
     overflow-wrap: anywhere;
   }
 
-  .ncdet.done span {
+  .bndet.done span {
     color: var(--gray);
     text-decoration: line-through;
     text-decoration-thickness: 1px;
   }
 
-  .ncnil {
-    font-size: 8.5px;
+  .bnnil {
+    font-size: 9px;
     line-height: 1.4;
     letter-spacing: -0.02em;
     color: var(--gray);
     padding: 0 0 1px;
   }
 
-  .ncnext {
-    display: none;
-  }
-
-  /* 오늘 노트 → 아래 «해야 할 일» 박스로 이어지는 한 줄 */
-  .ncjump {
+  /* 오늘 노트 → 아래 «To-do List» 박스로 이어지는 한 줄 */
+  .bnjump {
     margin-top: auto;
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding-top: 5px;
+    padding-top: 6px;
     border-top: 1.5px dashed var(--nt-rule2);
     font-size: 8px;
     font-weight: 700;
@@ -1459,30 +1441,30 @@
     color: var(--ink-2);
   }
 
-  .ncjump > span {
+  .bnjump > span {
     display: flex;
     align-items: baseline;
     gap: 4px;
     min-width: 0;
   }
 
-  .ncjump b {
+  .bnjump b {
     font-family: var(--mono);
     font-size: 8.5px;
     line-height: 1;
   }
 
-  .ncjump .ncjl {
+  .bnjump .bnjl {
     color: var(--ink);
   }
 
-  .ncjump .ncjl b {
+  .bnjump .bnjl b {
     font-family: var(--mono);
     font-size: 8.5px;
     letter-spacing: -0.02em;
   }
 
-  .ncjump .ncjc {
+  .bnjump .bnjc {
     margin-left: auto;
     font-family: var(--mono);
     font-size: 7.5px;
@@ -1493,7 +1475,7 @@
   }
 
   /* 남는 자리 — 노트 괘선 */
-  .ncfill {
+  .bnfill {
     flex: 1 1 auto;
     min-height: 3px;
     margin-top: 1px;
@@ -1506,18 +1488,174 @@
     );
   }
 
-  .nc-empty {
+  .bn-empty {
     flex: 1 1 auto;
     align-self: stretch;
     display: flex;
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 16px;
+    padding: 14px;
     border: 2px dashed var(--line);
     border-radius: 11px;
     color: var(--ink-2);
-    font-size: 12px;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  /* ── 오른쪽: 이 달의 일정 목록 ── */
+  .sched {
+    flex: 0 0 clamp(108px, 37%, 250px);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    /* 카드 그림자(2px)가 잘리지 않게 오른쪽·아래에 조금 둔다 */
+    padding: 2px 4px 8px 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    touch-action: pan-y;
+    scroll-padding: 2px 0 8px;
+  }
+
+  .sched::-webkit-scrollbar {
+    display: none;
+  }
+
+  .srow {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 6px 7px 6px 8px;
+    font-family: inherit;
+    text-align: left;
+    color: var(--ink);
+    background: var(--nt-c);
+    border: 1.5px solid var(--ink);
+    border-radius: 10px;
+    box-shadow: 2px 2px 0 var(--nt-sh);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .srow:active {
+    transform: translate(1px, 1px);
+    box-shadow: none;
+  }
+
+  .srow-h {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .srow-d {
+    flex: 0 0 auto;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .srow-w {
+    flex: 0 0 auto;
+    font-family: var(--mono);
+    font-size: 7px;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    line-height: 1.1;
+    color: var(--gray);
+    white-space: nowrap;
+  }
+
+  .srow-tag {
+    margin-left: auto;
+    flex: 0 0 auto;
+    font-family: var(--mono);
+    font-size: 6.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.1;
+    color: var(--gray);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 1px 2.5px 0;
+    white-space: nowrap;
+  }
+
+  .srow-tag.today {
+    color: var(--nt-c);
+    background: var(--ink);
+    border-color: var(--ink);
+  }
+
+  .srow-t {
+    min-width: 0;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .srow.is-nil .srow-t {
+    color: var(--gray);
+    font-weight: 500;
+  }
+
+  .srow.is-past .srow-d {
+    color: var(--ink-2);
+  }
+
+  /* 고른 날짜 — 검은 바탕 + 크림 글자 */
+  .srow.is-sel {
+    background: var(--ink);
+    border-color: var(--ink);
+    box-shadow: 2px 2px 0 var(--nt-sh);
+  }
+
+  .srow.is-sel .srow-d,
+  .srow.is-sel .srow-t {
+    color: var(--nt-c);
+  }
+
+  .srow.is-sel .srow-w,
+  .srow.is-sel .srow-tag {
+    color: var(--nt-c);
+    opacity: 0.68;
+  }
+
+  .srow.is-sel .srow-tag {
+    border-color: var(--nt-c);
+    opacity: 1;
+  }
+
+  .srow.is-sel .srow-tag.today {
+    background: var(--nt-c);
+    color: var(--ink);
+  }
+
+  .sched-nil {
+    flex: 0 0 auto;
+    padding: 10px 8px;
+    border: 1.5px dashed var(--line);
+    border-radius: 10px;
+    color: var(--gray);
+    font-size: 9.5px;
+    line-height: 1.4;
+    letter-spacing: -0.02em;
   }
 
   /* ── 아래: «To-do List» 박스 ── */
@@ -1584,7 +1722,7 @@
     color: var(--ink-2);
   }
 
-  .tb-left {
+  .tb-pill {
     border: 1.5px solid var(--ink);
     border-radius: 999px;
     background: var(--nt-c);
@@ -1741,41 +1879,56 @@
     box-shadow: none;
   }
 
-  /* 아주 낮은 화면(가로 보기 등): 두 영역의 최소 높이를 풀어 서로 밀어내지 않게 */
+  .bnbody::-webkit-scrollbar,
+  .tb-body::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 아주 낮은 화면(가로 보기 등): 위 영역의 최소 높이를 풀어 서로 밀어내지 않게 */
   @media (max-height: 600px) {
-    .note-rail {
-      min-height: 132px;
+    .split {
+      min-height: 118px;
     }
   }
 
-  /* 매우 짧은 화면(높이 770px 이하): 카드 안쪽 여백도 한 단계만 조인다(그래도 v3보다 넉넉함) */
+  @media (max-width: 380px) {
+    .bignote {
+      padding: 9px 10px 9px;
+    }
+
+    .bnhline { margin: 7px -10px 0; }
+  }
+
+  /* 매우 짧은 화면(높이 770px 이하): 노트 안쪽 여백을 한 단계만 조인다 */
   @media (max-height: 770px) {
-    .ncard {
+    .bignote {
       padding: 10px 11px 9px;
     }
 
-    .nchline { margin: 7px -11px 0; }
-    .ncbody { gap: 7px; padding-top: 7px; }
-    .ncsec-h { margin-bottom: 5px; }
-    .nev { padding: 5px 6px 6px; margin-bottom: 6px; }
-    .ncdet { padding: 3px 0; }
+    .bnhline { margin: 7px -11px 0; }
+    .bnbody { gap: 7px; padding-top: 7px; }
+    .bnsec-h { margin-bottom: 5px; }
+    .bnev { padding: 6px 7px 7px; margin-bottom: 6px; }
+    .bndet { padding: 4px 0; }
   }
 
-  /* 넓은 화면: 노트를 조금 넓혀 세 장이 보이게
-     폭을 화면 높이에 맞춰 키워(vh) 세로로 길어진 노트가 가느다란 막대처럼 보이지 않게 한다 */
+  /* 넓은 화면(폴드 펼침·태블릿): 큰 노트 글씨를 한 단계 키운다 */
   @media (min-width: 640px) {
-    .ncard {
-      flex: 0 0 clamp(180px, 44vh, 250px);
-      width: clamp(180px, 44vh, 250px);
-      padding: 13px 13px 12px;
+    .bignote {
+      padding: 13px 14px 12px;
     }
 
-    .nchline { margin-left: -13px; margin-right: -13px; }
-    .ncd { font-size: 24px; }
-    .nev-t { font-size: 11px; }
-    .ncdet span { font-size: 9.5px; }
+    .bnhline { margin-left: -14px; margin-right: -14px; }
+    .bnd { font-size: 34px; }
+    .bnev-t { font-size: 13px; }
+    .bndet span { font-size: 10.5px; }
+    .bnnote { font-size: 10px; -webkit-line-clamp: 6; }
+    .srow { padding: 7px 8px 7px 9px; border-radius: 11px; }
+    .srow-d { font-size: 10.5px; }
+    .srow-t { font-size: 11.5px; }
     .tbitem span { font-size: 12.5px; }
   }
+
 
 </style>
 </head>
@@ -1803,9 +1956,13 @@
           <div class="win-title">Task</div>
         </div>
         <div class="month-nav">
-          <button type="button" class="month-step" id="prevMonth" aria-label="이전 달">‹</button>
+          <button type="button" class="month-step" id="prevMonth" aria-label="이전 달">
+            <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7.6 2 3.9 6l3.7 4"/></svg>
+          </button>
           <button type="button" class="month-label" id="monthLabel" aria-label="이번 달 보기"></button>
-          <button type="button" class="month-step" id="nextMonth" aria-label="다음 달">›</button>
+          <button type="button" class="month-step" id="nextMonth" aria-label="다음 달">
+            <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.4 2 8.1 6l-3.7 4"/></svg>
+          </button>
         </div>
         <div class="title-actions">
           <button type="button" class="tbtn" id="openCalBtn">캘린더</button>
@@ -1814,12 +1971,15 @@
       </div>
 
       <section class="panel" id="panel-month" aria-label="일정">
-        <div class="note-rail" id="noteRail" aria-label="날짜별 일정 노트"></div>
+        <div class="split">
+          <article class="bignote" id="bigNote" aria-label="고른 날짜의 노트"></article>
+          <div class="sched" id="schedList" role="group" aria-label="이 달의 일정 목록"></div>
+        </div>
 
         <section class="todobox" id="todoBox" aria-label="To-do List">
           <header class="tb-head">
             <span class="tb-title"><i><svg viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true" focusable="false"><path d="M1.5 7.5 7 12.5 18.5 1.5"/></svg></i>To-do List</span>
-            <span class="tb-meta"><b id="todoBoxRatio"></b><span class="tb-left" id="todoBoxLeft" hidden></span></span>
+            <span class="tb-meta"><b id="todoBoxRatio"></b><span class="tb-pill" id="todoBoxLeft" hidden></span></span>
           </header>
           <div class="tb-body" id="todoBoxBody"></div>
           <form class="tb-add" id="todoBoxAddForm">
@@ -2016,6 +2176,11 @@
 
   const dayNames = ["일", "월", "화", "수", "목", "금", "토"];
   const enDayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  const TBD = "__tbd__";          // 날짜 미정 항목을 고른 상태
+  let selDate = null;             // 왼쪽 큰 노트에 보여 줄 날짜 (TBD = 날짜 미정)
+  let listMonth = "";             // 오른쪽 목록을 마지막으로 그린 달
+  let lastCtx = null;             // 마지막 렌더의 날짜·일정 묶음 (선택만 바뀔 때 재사용)
 
   let activeEventId = null;
   let lastDeleted = null;
@@ -2419,11 +2584,6 @@
         calPending > 0 ? "📤 표시한 일정 캘린더에 등록 (" + calPending + ")" : "📤 표시한 일정 캘린더에 등록";
     }
 
-    const rail = document.getElementById("noteRail");
-    const firstBuild = rail.dataset.built !== "1";
-    const keepLeft = firstBuild ? null : rail.scrollLeft;
-    const keepMonth = rail.dataset.month || "";
-
     document.getElementById("monthLabel").textContent = monthLabelText();
     document.getElementById("monthLabel").classList.toggle("is-this-month", viewMonth === currentMonthKey());
 
@@ -2439,58 +2599,99 @@
     if (viewMonth === currentMonthKey() && !byDate.has(todayStr)) byDate.set(todayStr, []);
     const dates = Array.from(byDate.keys()).sort();
 
-    // 일반 할 일 → 아래 «해야 할 일» 박스
+    // 일반 할 일 → 아래 «To-do List» 박스
     const general = readSubtasks().filter(st => !st.eventId);
     renderTodoBox(general);
 
-    // 오늘 노트에 «다음 일정» 은 따로 띄우지 않는다 (일정이 없으면 없다고만 표시)
+    // 고른 날짜: 달을 옮기면 오늘(없으면 이 달 첫 날짜)부터 보여 준다
+    const monthChanged = listMonth !== viewMonth;
+    if (selDate === null || monthChanged) {
+      selDate = defaultSelDate(dates, undatedEvents);
+    } else if (!isValidSel(dates, undatedEvents)) {
+      selDate = defaultSelDate(dates, undatedEvents);
+    }
+    listMonth = viewMonth;
 
-    let html = "";
+    lastCtx = { dates: dates, byDate: byDate, undatedEvents: undatedEvents, byEvent: byEvent, general: general };
+    renderSchedList();
+    renderBigNote();
+  }
+
+  function defaultSelDate(dates, undatedEvents) {
+    if (dates.includes(todayStr)) return todayStr;
+    if (dates.length) return dates[0];
+    if (undatedEvents.length) return TBD;
+    return null;
+  }
+
+  function isValidSel(dates, undatedEvents) {
+    if (selDate === null) return false;
+    if (selDate === TBD) return undatedEvents.length > 0;
+    return dates.includes(selDate);
+  }
+
+  // ── 오른쪽: 이 달의 일정 목록 (안쪽만 세로 스크롤) ──
+  function renderSchedList() {
+    const list = document.getElementById("schedList");
+    if (!lastCtx) return;
+    const { dates, byDate, undatedEvents } = lastCtx;
+
     if (!dates.length && !undatedEvents.length) {
-      html = '<div class="nc-empty">이 달에는 일정이 없어요. ‘‹ ›’로 달을 옮기거나 ‘＋ 일정’으로 추가해 보세요.</div>';
-    }
-    let tone = 2;
-    for (const dateStr of dates) {
-      html += noteCardHTML(dateStr, byDate.get(dateStr), byEvent, general, tone);
-      tone = tone >= 5 ? 2 : tone + 1;
-    }
-    if (undatedEvents.length) {
-      html += noteCardHTML("", undatedEvents, byEvent, general, tone);
+      list.innerHTML = '<div class="sched-nil">이 달 일정 없음</div>';
+      list.dataset.month = viewMonth;
+      return;
     }
 
-    rail.innerHTML = html;
-    rail.dataset.built = "1";
-    rail.dataset.month = viewMonth;
+    let h = "";
+    dates.forEach((dateStr, i) => { h += srowHTML(dateStr, byDate.get(dateStr), i); });
+    if (undatedEvents.length) h += srowHTML(TBD, undatedEvents, dates.length);
+    list.innerHTML = h;
+    list.dataset.month = viewMonth;
 
-    // 처음 열 때·달을 옮겼을 때는 오늘(없으면 첫) 노트가 화면 첫머리에 오게, 그 밖에는 보던 자리를 지킨다
-    if (keepLeft === null || keepMonth !== viewMonth) {
-      focusNoteRail();
-    } else {
-      rail.scrollLeft = keepLeft;
+    // 고른 항목이 목록 아래쪽에 있으면 보이는 자리까지 올린다
+    const sel = list.querySelector(".srow.is-sel");
+    if (sel) {
+      const lr = list.getBoundingClientRect();
+      const sr = sel.getBoundingClientRect();
+      if (sr.top < lr.top || sr.bottom > lr.bottom) {
+        list.scrollTop += (sr.top - lr.top) - 2;
+      }
     }
   }
 
-  // 오늘 노트를 레일 맨 앞으로 (스냅이 되돌리지 않도록 잠깐 끄고 두 프레임에 걸쳐 맞춘다)
-  function focusNoteRail() {
-    const rail = document.getElementById("noteRail");
-    if (!rail) return;
-    const focus = rail.querySelector(".ncard.is-today") || rail.querySelector(".ncard");
-    if (!focus) return;
-    const align = () => {
-      const rr = rail.getBoundingClientRect();
-      const fr = focus.getBoundingClientRect();
-      const target = rail.scrollLeft + (fr.left - rr.left);
-      rail.scrollLeft = target > 0 ? target : 0;
-    };
-    rail.style.scrollSnapType = "none";
-    align();
-    requestAnimationFrame(() => {
-      align();
-      requestAnimationFrame(() => { rail.style.scrollSnapType = ""; });
-    });
+  function srowHTML(dateStr, evs, idx) {
+    const isTbd = dateStr === TBD;
+    const d = isTbd ? null : new Date(dateStr + "T00:00:00");
+    const isToday = !isTbd && dateStr === todayStr;
+    const isPast = !isTbd && dateStr < todayStr;
+    const isSel = dateStr === selDate;
+
+    const dd = d ? String(d.getMonth() + 1).padStart(2, "0") + "." + String(d.getDate()).padStart(2, "0") : "미정";
+    const wd = d ? dayNames[d.getDay()] : "";
+    const title = evs.length
+      ? (evs.length > 1 ? evs[0].title + " 외 " + (evs.length - 1) : evs[0].title)
+      : (isToday ? "오늘 일정 없음" : "일정 없음");
+
+    let h = '<button type="button" class="srow t' + (2 + (idx % 4)) +
+      (isSel ? " is-sel" : "") + (isToday ? " is-today" : "") + (isPast ? " is-past" : "") +
+      (evs.length ? "" : " is-nil") + '" data-date="' + escHtml(dateStr) + '"';
+    if (evs.length) h += ' data-ev="' + escHtml(evs[0].id) + '"';
+    h += ' aria-pressed="' + (isSel ? "true" : "false") + '">';
+    h += '<span class="srow-h"><span class="srow-d">' + dd + '</span>';
+    if (wd) h += '<span class="srow-w">' + wd + '</span>';
+    if (isToday) h += '<span class="srow-tag today">오늘</span>';
+    h += '</span>';
+    h += '<span class="srow-t">' + escHtml(title) + '</span>';
+    h += '</button>';
+    return h;
   }
 
-  // ── 아래 «해야 할 일» 박스 ──
+  // 오늘(없으면 그 달 첫 날짜)부터 다시 보이게
+  function resetSel() {
+    selDate = null;
+    listMonth = "";
+  }
+
   function renderTodoBox(general) {
     const done = general.filter(s => s.done).length;
     const left = general.length - done;
@@ -2531,12 +2732,27 @@
       .replace(/"/g, "&quot;");
   }
 
-  function noteCardHTML(dateStr, evs, byEvent, general, tone) {
-    const isUndated = !dateStr;
-    const d = isUndated ? null : new Date(dateStr + "T00:00:00");
-    const diff = d ? Math.round((d - new Date(todayStr + "T00:00:00")) / 86400000) : null;
-    const isToday = !isUndated && dateStr === todayStr;
-    const isPast = diff !== null && diff < 0;
+  // ── 왼쪽: 고른 날짜의 큰 노트 ──
+  function renderBigNote() {
+    const el = document.getElementById("bigNote");
+    if (!el || !lastCtx) return;
+    const { dates, byDate, undatedEvents, byEvent, general } = lastCtx;
+
+    if (selDate === null) {
+      el.className = "bignote";
+      el.removeAttribute("role");
+      el.removeAttribute("tabindex");
+      delete el.dataset.ev;
+      el.innerHTML = '<div class="bn-empty">이 달에는 일정이 없어요.<br>‘‹ ›’로 달을 옮기거나 ‘＋ 일정’으로 추가해 보세요.</div>';
+      return;
+    }
+
+    const isTbd = selDate === TBD;
+    const evs = isTbd ? undatedEvents : (byDate.get(selDate) || []);
+    const idx = isTbd ? dates.length : Math.max(0, dates.indexOf(selDate));
+    const d = isTbd ? null : new Date(selDate + "T00:00:00");
+    const isToday = !isTbd && selDate === todayStr;
+    const isPast = !isTbd && selDate < todayStr;
 
     const mm = d ? String(d.getMonth() + 1).padStart(2, "0") : "--";
     const dd = d ? String(d.getDate()).padStart(2, "0") : "--";
@@ -2544,51 +2760,63 @@
     const mon = d ? MON_NAMES[d.getMonth()] : "DATE";
 
     let tagText = "";
-    let tagCls = "nctag";
+    let tagCls = "bntag";
     if (isToday) { tagText = "TODAY"; tagCls += " solid"; }
-    else if (isUndated) { tagText = "미정"; tagCls += " gone"; }
+    else if (isTbd) { tagText = ""; }   /* 머리에 이미 ‘미정’이라 뱃지는 두지 않는다 */
     else if (isPast) { tagText = "지남"; tagCls += " gone"; }
-    else tagText = "D-" + diff;
+    else { tagText = "D-" + Math.round((d - new Date(todayStr + "T00:00:00")) / 86400000); }
 
     const subs = [];
     for (const ev of evs) for (const st of (byEvent.get(ev.id) || [])) subs.push(st);
     const subDone = subs.filter(s => s.done).length;
 
-    let h = '<article class="ncard t' + tone + (isToday ? " is-today" : "") + (isPast ? " is-past" : "") + '"';
-    h += ' data-date="' + escHtml(dateStr) + '"';
-    if (evs.length) h += ' data-ev="' + escHtml(evs[0].id) + '" role="button" tabindex="0"';
-    h += '>';
+    el.className = "bignote t" + (2 + (idx % 4)) + (isToday ? " is-today" : "") + (isPast ? " is-past" : "");
+    if (evs.length) {
+      el.setAttribute("role", "button");
+      el.setAttribute("tabindex", "0");
+      el.dataset.ev = evs[0].id;
+    } else {
+      el.removeAttribute("role");
+      el.removeAttribute("tabindex");
+      delete el.dataset.ev;
+    }
 
-    h += '<header class="nch">';
-    h += '<span class="ncd">' + mm + '<span class="nsep">.</span>' + dd + '</span>';
-    h += '<span class="ncm"><b>' + dow + '</b><s>' + mon + '</s></span>';
-    h += '<span class="' + tagCls + '">' + tagText + '</span>';
+    let h = "";
+    h += '<header class="bnh">';
+    if (isTbd) {
+      h += '<span class="bnd is-tbd">미정</span>';
+      h += '<span class="bnm"><b>DATE</b><s>NO DATE</s></span>';
+    } else {
+      h += '<span class="bnd">' + mm + '<span class="nsep">.</span>' + dd + '</span>';
+      h += '<span class="bnm"><b>' + dow + '</b><s>' + mon + '<span class="bny"> ' + d.getFullYear() + '</span></s></span>';
+    }
+    if (tagText) h += '<span class="' + tagCls + '">' + tagText + '</span>';
     h += '</header>';
-    h += '<div class="nchline"></div>';
-    h += '<div class="ncbody">';
+    h += '<div class="bnhline"></div>';
+    h += '<div class="bnbody">';
 
-    // 그날의 캘린더 스케줄 (+ 메모 요약)
-    h += '<section class="ncsec">';
-    h += '<div class="ncsec-h">' + (isUndated ? "날짜 미정" : "일정") +
+    // 그날의 일정 (+ 캘린더 등록 대기 표시)
+    h += '<section class="bnsec">';
+    h += '<div class="bnsec-h">' + (isTbd ? "날짜 미정" : "일정") +
       '<span class="n">' + (evs.length ? evs.length : "") + '</span></div>';
     if (evs.length) {
       for (const ev of evs) {
-        h += '<div class="nev" data-ev="' + escHtml(ev.id) + '">';
-        h += '<div class="nev-t">' + escHtml(ev.title) + '</div>';
-        if (ev.calSync && !ev.calSynced) h += '<div class="nev-pend">캘린더 등록 대기</div>';
+        h += '<div class="bnev" data-ev="' + escHtml(ev.id) + '">';
+        h += '<div class="bnev-t">' + escHtml(ev.title) + '</div>';
+        if (ev.calSync && !ev.calSynced) h += '<div class="bnev-pend">캘린더 등록 대기</div>';
         h += '</div>';
       }
     } else {
-      h += '<div class="ncnil">' + (isToday ? "오늘은 캘린더 일정이 없어요" : "일정이 없어요") + '</div>';
+      h += '<div class="bnnil">' + (isToday ? "오늘은 캘린더 일정이 없어요" : "일정이 없어요") + '</div>';
     }
     h += '</section>';
 
     // 세부일정 (그날 일정에 딸린 하위 할 일)
     if (subs.length) {
-      h += '<section class="ncsec">';
-      h += '<div class="ncsec-h">세부일정<span class="n">' + subDone + '/' + subs.length + '</span></div>';
+      h += '<section class="bnsec">';
+      h += '<div class="bnsec-h">세부일정<span class="n">' + subDone + '/' + subs.length + '</span></div>';
       for (const st of subs) {
-        h += '<button type="button" class="ncdet' + (st.done ? " done" : "") + '" data-sub="' + escHtml(st.id) + '">';
+        h += '<button type="button" class="bndet' + (st.done ? " done" : "") + '" data-sub="' + escHtml(st.id) + '">';
         h += '<i>' + NOTE_CHECK + '</i><span>' + escHtml(st.title) + '</span></button>';
       }
       h += '</section>';
@@ -2597,130 +2825,81 @@
     // 메모 요약 (일정에 적어 둔 메모)
     const noted = evs.filter(ev => ev.note);
     if (noted.length) {
-      h += '<section class="ncsec">';
-      h += '<div class="ncsec-h">메모</div>';
+      h += '<section class="bnsec">';
+      h += '<div class="bnsec-h">메모</div>';
       for (const ev of noted) {
-        h += '<div class="ncnote">';
+        h += '<div class="bnnote">';
         if (noted.length > 1) h += '<b>' + escHtml(ev.title) + '</b>';
         h += escHtml(ev.note) + '</div>';
       }
       h += '</section>';
     }
 
-    // 오늘 노트에서는 할 일 목록을 아래 박스로 넘긴다
-    h += '<div class="ncfill"></div>';
+    h += '<div class="bnfill"></div>';
     if (isToday) {
       const left = general.filter(s => !s.done).length;
-      h += '<div class="ncjump"><span><b>↓</b>오늘 할 일은 아래</span>' +
-        '<span class="ncjl"><b>To-do List에</b><span class="ncjc">' +
+      h += '<div class="bnjump"><span><b>↓</b>오늘 할 일은 아래</span>' +
+        '<span class="bnjl"><b>To-do List에</b><span class="bnjc">' +
         (general.length ? (left ? left + "개 남음" : "모두 완료") : "없음") + '</span></span></div>';
     }
 
-    h += '</div></article>';
-    return h;
+    h += '</div>';
+    el.innerHTML = h;
   }
 
-  // 노트 레일 제스처 도우미
-  // · 손가락으로 밀면 그대로 따라 흐르고, 손을 떼면 관성 스크롤
-  // · 밀어서 넘긴 제스처(카드가 움직인 경우)는 카드 탭으로 처리하지 않는다
-  const railGuard = (function () {
-    let down = null;
-    let blockUntil = 0;
-    return {
-      start(x, y) { down = { x, y }; },
-      moved(x, y) {
-        if (!down) return;
-        const dx = Math.abs(x - down.x);
-        const dy = Math.abs(y - down.y);
-        if (dx > 7 || dy > 7) blockUntil = Date.now() + 450;
-      },
-      end() { down = null; },
-      blocksClick() { return Date.now() < blockUntil; }
-    };
-  })();
+  // 목록에서 다른 날짜를 고르면 왼쪽 큰 노트가 바로 바뀐다
+  function selectDate(date) {
+    if (date === selDate || !lastCtx) return;
+    selDate = date;
+    const list = document.getElementById("schedList");
+    for (const row of list.querySelectorAll(".srow")) {
+      const on = row.dataset.date === date;
+      row.classList.toggle("is-sel", on);
+      row.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    renderBigNote();
+  }
 
-  // 마우스로도 레일을 끌어 넘길 수 있게(터치는 브라우저 기본 스크롤에 맡긴다)
-  (function bindRailDrag() {
-    const rail = document.getElementById("noteRail");
-    if (!rail) return;
-    let pid = null;
-    let sx = 0;
-    let sl = 0;
+  function toggleSub(id) {
+    const st = readSubtasks().find(s => s.id === id);
+    if (!st) return;
+    st.done = !st.done;
+    if (st.done) {
+      st.doneAt = Date.now();
+      st.doneDate = kstTodayStr();
+      if (!st.date) st.date = st.doneDate;
+    } else {
+      delete st.doneAt;
+      delete st.doneDate;
+    }
+    saveSubtask(st);
+    render();
+  }
 
-    rail.addEventListener("pointerdown", (e) => {
-      railGuard.start(e.clientX, e.clientY);
-      if (e.pointerType === "touch" || e.button !== 0) return;
-      pid = e.pointerId;
-      sx = e.clientX;
-      sl = rail.scrollLeft;
+  // 오른쪽 목록에서 날짜 고르기 · 왼쪽 노트에서 세부일정 체크 / 일정 상세 열기
+  (function bindSplit() {
+    const list = document.getElementById("schedList");
+    list.addEventListener("click", (e) => {
+      const row = e.target.closest(".srow");
+      if (row && row.dataset.date !== undefined) selectDate(row.dataset.date);
     });
 
-    rail.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "touch" || pid === null || e.pointerId !== pid) {
-        railGuard.moved(e.clientX, e.clientY);
-        return;
-      }
-      const dx = e.clientX - sx;
-      if (!rail.classList.contains("is-dragging")) {
-        if (Math.abs(dx) < 4) return;
-        rail.classList.add("is-dragging");
-        try { rail.setPointerCapture(pid); } catch (err) {}
-      }
-      railGuard.moved(e.clientX, e.clientY);
-      rail.scrollLeft = sl - dx;
-    });
-
-    const stop = (e) => {
-      railGuard.end();
-      if (pid !== null && e && e.pointerId !== undefined && e.pointerId !== pid) return;
-      pid = null;
-      rail.classList.remove("is-dragging");
-    };
-    rail.addEventListener("pointerup", stop);
-    rail.addEventListener("pointercancel", stop);
-    rail.addEventListener("pointerleave", stop);
-    rail.addEventListener("dragstart", (e) => e.preventDefault());
-  })();
-
-  // 노트 안의 체크 토글 / 카드·일정 탭으로 상세 열기
-  (function bindNoteRail() {
-    const rail = document.getElementById("noteRail");
-    if (!rail) return;
-    rail.addEventListener("click", (e) => {
-      if (railGuard.blocksClick()) return;
+    const note = document.getElementById("bigNote");
+    note.addEventListener("click", (e) => {
       const subEl = e.target.closest("[data-sub]");
       if (subEl) {
-        e.stopPropagation();
-        const st = readSubtasks().find(s => s.id === subEl.dataset.sub);
-        if (st) {
-          st.done = !st.done;
-          if (st.done) {
-            st.doneAt = Date.now();
-            st.doneDate = kstTodayStr();
-            if (!st.date) st.date = st.doneDate;
-          } else {
-            delete st.doneAt;
-            delete st.doneDate;
-          }
-          saveSubtask(st);
-          render();
-        }
+        toggleSub(subEl.dataset.sub);
         return;
       }
-      const card = e.target.closest(".ncard");
-      if (!card) return;
       const evEl = e.target.closest("[data-ev]");
-      const evId = (evEl && evEl.dataset.ev) || card.dataset.ev;
+      const evId = (evEl && evEl.dataset.ev) || note.dataset.ev;
       if (evId) openDetail(evId);
     });
-    rail.addEventListener("keydown", (e) => {
+    note.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
-      const card = e.target.closest(".ncard");
-      if (!card || e.target.closest("[data-sub]")) return;
-      if (card.dataset.ev) {
-        e.preventDefault();
-        openDetail(card.dataset.ev);
-      }
+      if (!note.dataset.ev || e.target.closest("[data-sub]")) return;
+      e.preventDefault();
+      openDetail(note.dataset.ev);
     });
   })();
 
@@ -3009,8 +3188,7 @@
     }
     if (list[0] && list[0].date) focusMonthOfDue(list[0].date);
     showToast(added ? added + "개 일정을 불러왔어요" : "이미 있는 일정이에요", false);
-    const rail2 = document.getElementById("noteRail");
-    if (rail2) rail2.dataset.built = "0";
+    resetSel();
     render();
   }
 
@@ -3089,8 +3267,7 @@
     rolloverTodos();
     showToast(n + "개 항목을 가져왔어요", false);
     document.getElementById("dataCount").textContent = dataCountText();
-    const rail = document.getElementById("noteRail");
-    if (rail) rail.dataset.built = "0";      // 가져온 뒤에는 오늘 노트부터 보이게
+    resetSel();                              // 가져온 뒤에는 오늘 노트부터 보이게
     render();
   }
 
