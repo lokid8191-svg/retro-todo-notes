@@ -1685,15 +1685,6 @@
     color: var(--gray);
   }
 
-  .tb-hint {
-    flex: 0 0 auto;
-    font-size: 9.5px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--gray);
-    padding: 5px 2px 0;
-  }
-
   .tb-add {
     flex: 0 0 auto;
     display: flex;
@@ -1831,7 +1822,6 @@
             <span class="tb-meta"><b id="todoBoxRatio"></b><span class="tb-left" id="todoBoxLeft" hidden></span></span>
           </header>
           <div class="tb-body" id="todoBoxBody"></div>
-          <div class="tb-hint" id="todoBoxHint" hidden>완료한 할 일은 하루 지나면 자동으로 사라져요</div>
           <form class="tb-add" id="todoBoxAddForm">
             <input type="text" id="todoBoxAddInput" placeholder="할 일 적어 두기..." autocomplete="off" enterkeyhint="done" aria-label="To-do List에 할 일 추가">
             <button type="submit" aria-label="할 일 추가">＋</button>
@@ -2527,9 +2517,6 @@
       h += '<div class="tb-lines" aria-hidden="true"></div>';
     }
     document.getElementById("todoBoxBody").innerHTML = h;
-
-    const boxHint = document.getElementById("todoBoxHint");
-    if (boxHint) boxHint.hidden = !general.some(s => s.done);
   }
 
   // ── 노트 카드 한 장 (날짜 머리 · 그날의 스케줄 · 세부일정) ──
