@@ -2061,10 +2061,6 @@
         <label class="lbl" for="evNote">메모 (선택)</label>
         <input type="text" id="evNote" placeholder="장소나 시간 등">
       </div>
-      <label class="check-line">
-        <input type="checkbox" id="evCalMark">
-        <span>삼성 캘린더 등록 대기 표시</span>
-      </label>
       <div class="modal-actions">
         <div class="modal-actions-right">
           <button type="button" class="btn btn-ghost" id="cancelAddModal">취소</button>
@@ -2085,16 +2081,29 @@
     </div>
     <div class="modal-body">
       <div class="cal-note">
-        이 웹앱은 인터넷에 공개돼 있지만, 일정·할 일은 <b>이 기기 브라우저에만</b> 저장되고 어디로도 보내지 않아요.
+        일정·할 일은 <b>이 기기 브라우저</b>에 저장돼요. 구글 캘린더를 연결하면 <b>날짜가 있는 일정</b>만 내 구글 캘린더와 주고받아요.
       </div>
 
-      <div class="section-label" style="margin:0;"><span>캘린더</span></div>
+      <div class="section-label" style="margin:0;"><span>구글 캘린더</span><span id="gcalStatus"></span></div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-ink" id="gcalConnectBtn" style="flex:1;">구글 캘린더 연결</button>
+        <button type="button" class="btn" id="gcalSyncBtn" style="flex:1;" hidden>지금 동기화</button>
+      </div>
+      <div class="cal-note" style="margin:0;">
+        연결한 구글 계정의 기본 캘린더와 자동으로 주고받아요. 폰의 삼성 캘린더에서 그 구글 계정을 켜 두면 삼성 캘린더에도 그대로 보여요.
+        로그인은 약 1시간 뒤 만료돼서, 오랜만에 열면 여기서 ‘다시 연결’을 한 번 눌러 주세요.
+        <button type="button" id="gcalDisconnectBtn" hidden style="border:0;background:none;padding:0;color:var(--gray);text-decoration:underline;font:inherit;cursor:pointer;">연결 해제</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="section-label" style="margin:0;"><span>파일</span></div>
       <div style="display:flex; flex-direction:column; gap:8px;">
         <button type="button" class="btn" id="icsPickBtn">📥 캘린더(.ics) 파일에서 일정 불러오기</button>
         <input type="file" id="icsFile" accept=".ics,text/calendar" hidden>
       </div>
       <div class="cal-note" style="margin:0;">
-        삼성 캘린더와 자동으로 주고받는 기능은 피클 앱의 ‘일정 &amp; 할 일’ 미니앱에서만 돼요. 여기서는 삼성 캘린더에서 내보낸 .ics 파일을 불러올 수 있어요.
+        삼성 캘린더에서 내보낸 .ics 파일을 한 번에 불러올 수도 있어요.
       </div>
 
       <div class="divider"></div>
@@ -2184,10 +2193,6 @@
         <label class="lbl" for="editNote">메모</label>
         <textarea id="editNote" rows="2" placeholder="장소, 시간 등"></textarea>
       </div>
-      <label class="check-line">
-        <input type="checkbox" id="editCalSync">
-        <span>삼성 캘린더 등록 대기 표시</span>
-      </label>
       <div class="modal-actions">
         <div class="modal-actions-right">
           <button type="button" class="btn btn-ghost" id="editCancel">취소</button>
@@ -2343,11 +2348,14 @@
     return list;
   }
 
-  function saveEvent(ev) {
+  // fromSync=true: 구글 캘린더 동기화가 저장하는 경우(다시 보내지 않음)
+  function saveEvent(ev, fromSync) {
     const key = ev._key || (EV_PREFIX + ev.id);
     const copy = Object.assign({}, ev);
     delete copy._key;
+    if (!fromSync) copy.gdirty = true;
     localStorage.setItem(key, JSON.stringify(copy));
+    if (!fromSync) scheduleGSync();
   }
 
   function saveSubtask(st) {
@@ -2845,8 +2853,8 @@
     if (evs.length) {
       for (const ev of evs) {
         h += '<div class="bnev" data-ev="' + escHtml(ev.id) + '">';
-        h += '<div class="bnev-t">' + escHtml(ev.title) + '</div>';
-        if (ev.calSync && !ev.calSynced) h += '<div class="bnev-pend">캘린더 등록 대기</div>';
+        h += '<div class="bnev-t">' + escHtml((ev.gTime ? ev.gTime + " " : "") + ev.title) + '</div>';
+        if (gNeedsPush(ev)) h += '<div class="bnev-pend">구글 캘린더 반영 대기</div>';
         h += '</div>';
       }
     } else {
@@ -3006,12 +3014,12 @@
       b.textContent = dateInfo.dday;
       dateLine.appendChild(b);
     }
-    if (ev.calSynced) {
+    if (ev.gcalId && !ev.gdirty) {
       const c = document.createElement("span");
       c.className = "badge";
-      c.textContent = "캘린더";
+      c.textContent = "구글 캘린더";
       dateLine.appendChild(c);
-    } else if (ev.calSync) {
+    } else if (gNeedsPush(ev)) {
       const c = document.createElement("span");
       c.className = "badge solid";
       c.textContent = "등록 대기";
@@ -3106,14 +3114,12 @@
     if (!title) return;
     const due = document.getElementById("evDate").value;
     const note = document.getElementById("evNote").value.trim();
-    const calSync = document.getElementById("evCalMark").checked;
     const id = "e-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 5);
-    saveEvent({ id, title, due, note, calSync, calSynced: false, order: Date.now() });
+    saveEvent({ id, title, due, note, calSynced: false, order: Date.now() });
     focusMonthOfDue(due);
     titleInp.value = "";
     document.getElementById("evDate").value = "";
     document.getElementById("evNote").value = "";
-    document.getElementById("evCalMark").checked = false;
     document.getElementById("addModal").classList.remove("open");
     render();
   });
@@ -3160,7 +3166,6 @@
     document.getElementById("editTitle").value = ev.title;
     document.getElementById("editDate").value = ev.due || "";
     document.getElementById("editNote").value = (ev.note === "삼성 캘린더 일정" || ev.note === "삼성 캘린더") ? "" : (ev.note || "");
-    document.getElementById("editCalSync").checked = !!ev.calSync;
     document.getElementById("editModal").classList.add("open");
   });
 
@@ -3173,7 +3178,6 @@
     ev.title = newTitle;
     ev.due = document.getElementById("editDate").value;
     ev.note = document.getElementById("editNote").value.trim();
-    ev.calSync = document.getElementById("editCalSync").checked;
     saveEvent(ev);
     focusMonthOfDue(ev.due);
     document.getElementById("editModal").classList.remove("open");
@@ -3223,10 +3227,9 @@
         title: e.title,
         due: e.date,
         note: e.note || "",
-        calSync: false,
         calSynced: true,
         order: Date.now()
-      });
+      }, true);                              // 캘린더에서 온 일정이라 구글로 다시 보내지 않음
       added++;
     }
     if (list[0] && list[0].date) focusMonthOfDue(list[0].date);
@@ -3339,6 +3342,383 @@
     applyImport(v);
   });
 
+  // ── 구글 캘린더 자동 동기화 ──
+  // 날짜가 있는 일정만 연결한 구글 계정의 기본(primary) 캘린더와 주고받는다.
+  // 앱에서 고친 일정(gdirty)은 구글로 보내고, 구글에서 바뀐 일정은 앱으로 가져온다.
+  const GCAL_CLIENT_ID = "1043059679170-fcg7t3to0ahr92f2mmdj1cs5aq9tks4f.apps.googleusercontent.com";
+  const GCAL_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+  const GCAL_API = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
+  const G_ON_KEY = "gcal:on";
+  const G_TOKEN_KEY = "gcal:token";
+  const G_LAST_KEY = "gcal:last";
+
+  let gSyncing = false;
+  let gAgain = false;
+  let gTimer = null;
+  let gisPromise = null;
+
+  function gConnected() {
+    try { return localStorage.getItem(G_ON_KEY) === "1"; } catch (e) { return false; }
+  }
+
+  function gToken() {
+    try {
+      const t = JSON.parse(localStorage.getItem(G_TOKEN_KEY) || "null");
+      if (t && t.v && t.exp > Date.now() + 60000) return t.v;
+    } catch (e) {}
+    return null;
+  }
+
+  function gNeedsPush(ev) {
+    if (!gConnected() || !ev || !ev.due) return false;
+    return !!ev.gdirty || (!ev.gcalId && !ev.calSynced);
+  }
+
+  function loadGis() {
+    if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+    if (gisPromise) return gisPromise;
+    gisPromise = new Promise((resolve, reject) => {
+      const sc = document.createElement("script");
+      sc.src = "https://accounts.google.com/gsi/client";
+      sc.async = true;
+      sc.onload = () => resolve();
+      sc.onerror = () => { gisPromise = null; reject(new Error("gis")); };
+      document.head.appendChild(sc);
+    });
+    return gisPromise;
+  }
+
+  // 버튼을 누른 직후에 불러야 로그인 창이 막히지 않는다
+  function gAuth(prompt) {
+    return loadGis().then(() => new Promise((resolve, reject) => {
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: GCAL_CLIENT_ID,
+        scope: GCAL_SCOPE,
+        callback: (r) => {
+          if (!r || r.error || !r.access_token) { reject(r); return; }
+          localStorage.setItem(G_TOKEN_KEY, JSON.stringify({
+            v: r.access_token,
+            exp: Date.now() + (Number(r.expires_in) || 3600) * 1000
+          }));
+          localStorage.setItem(G_ON_KEY, "1");
+          resolve();
+        },
+        error_callback: (err) => reject(err)
+      });
+      client.requestAccessToken({ prompt: prompt });
+    }));
+  }
+
+  function gApi(method, path, body) {
+    const t = gToken();
+    if (!t) return Promise.reject({ status: 401 });
+    const opt = { method: method, headers: { Authorization: "Bearer " + t } };
+    if (body) {
+      opt.headers["Content-Type"] = "application/json";
+      opt.body = JSON.stringify(body);
+    }
+    return fetch(GCAL_API + path, opt).then((r) => {
+      if (r.status === 401) {
+        localStorage.removeItem(G_TOKEN_KEY);
+        throw { status: 401 };
+      }
+      if (r.status === 204) return null;
+      if (!r.ok) throw { status: r.status };
+      return r.json();
+    });
+  }
+
+  // 삭제된 것까지 포함한 모든 일정 원본
+  function readRawEvents() {
+    const list = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !(k.startsWith(EV_PREFIX) || k.startsWith(LEGACY_PREFIX))) continue;
+      const id = k.slice(k.startsWith(LEGACY_PREFIX) ? LEGACY_PREFIX.length : EV_PREFIX.length);
+      try {
+        const obj = JSON.parse(localStorage.getItem(k));
+        if (obj && typeof obj === "object") list.push(Object.assign({ id, due: "", note: "", _key: k }, obj));
+      } catch (e) {}
+    }
+    return list;
+  }
+
+  function nextDay(due) {
+    const p = due.split("-").map(Number);
+    const d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + 1));
+    return d.toISOString().slice(0, 10);
+  }
+
+  function kstTimeOf(ms) {
+    try {
+      return new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false
+      }).format(new Date(ms));
+    } catch (e) { return ""; }
+  }
+
+  function gBody(ev) {
+    const note = (ev.note === "삼성 캘린더 일정" || ev.note === "삼성 캘린더") ? "" : (ev.note || "");
+    const body = {
+      summary: ev.title,
+      description: note,
+      status: "confirmed",
+      extendedProperties: { private: { retroId: ev.id } }
+    };
+    if (ev.gTime && /^\d{2}:\d{2}$/.test(ev.gTime)) {
+      const startIso = ev.due + "T" + ev.gTime + ":00+09:00";
+      const endMs = Date.parse(startIso) + (Number(ev.gDur) || 60) * 60000;
+      body.start = { dateTime: startIso, timeZone: "Asia/Seoul" };
+      body.end = { dateTime: new Date(endMs).toISOString(), timeZone: "Asia/Seoul" };
+    } else {
+      body.start = { date: ev.due };
+      body.end = { date: nextDay(ev.due) };
+    }
+    return body;
+  }
+
+  // 구글 일정 → 앱 형식
+  function gParse(g) {
+    let due = "", time = "", dur = 0;
+    if (g.start && g.start.date) {
+      due = g.start.date;
+    } else if (g.start && g.start.dateTime) {
+      const s = Date.parse(g.start.dateTime);
+      due = kstDateStrOf(s);
+      time = kstTimeOf(s);
+      const e = g.end && g.end.dateTime ? Date.parse(g.end.dateTime) : s + 3600000;
+      dur = Math.max(0, Math.round((e - s) / 60000));
+    }
+    return { title: (g.summary || "(제목 없음)").trim(), due, note: g.description || "", time, dur };
+  }
+
+  function gWindow() {
+    const p = todayStr.split("-").map(Number);
+    const a = new Date(Date.UTC(p[0], p[1] - 1 - 3, 1));
+    const b = new Date(Date.UTC(p[0], p[1] - 1 + 13, 1));
+    const ymd = (d) => d.toISOString().slice(0, 10);
+    return { from: ymd(a), to: ymd(b) };
+  }
+
+  async function gPull() {
+    const win = gWindow();
+    const items = [];
+    let pageToken = "";
+    do {
+      const q = "?singleEvents=true&showDeleted=true&maxResults=2500" +
+        "&timeMin=" + encodeURIComponent(win.from + "T00:00:00+09:00") +
+        "&timeMax=" + encodeURIComponent(win.to + "T00:00:00+09:00") +
+        (pageToken ? "&pageToken=" + encodeURIComponent(pageToken) : "");
+      const res = await gApi("GET", q);
+      for (const it of (res && res.items) || []) items.push(it);
+      pageToken = (res && res.nextPageToken) || "";
+    } while (pageToken);
+
+    const raw = readRawEvents();
+    const byG = new Map();
+    const byId = new Map();
+    for (const ev of raw) {
+      if (ev.gcalId) byG.set(ev.gcalId, ev);
+      byId.set(ev.id, ev);
+    }
+    const seen = new Set();
+
+    for (const g of items) {
+      seen.add(g.id);
+      const rid = g.extendedProperties && g.extendedProperties.private && g.extendedProperties.private.retroId;
+      let local = byG.get(g.id) || (rid ? byId.get(rid) : null);
+
+      if (g.status === "cancelled") {
+        if (local && !local.deleted && !local.gdirty) {
+          local.deleted = true;
+          delete local.gcalId;
+          saveEvent(local, true);
+        }
+        continue;
+      }
+
+      const p = gParse(g);
+      if (!p.due) continue;
+
+      if (local) {
+        if (local.gdirty) continue;              // 앱에서 고친 게 먼저 — 곧 구글로 보냄
+        const before = JSON.stringify([local.title, local.due, local.note, local.gTime, local.gDur, local.gcalId, !!local.deleted]);
+        local.title = p.title;
+        local.due = p.due;
+        local.note = p.note;
+        local.gTime = p.time;
+        local.gDur = p.dur;
+        local.gcalId = g.id;
+        local.deleted = false;
+        if (JSON.stringify([local.title, local.due, local.note, local.gTime, local.gDur, local.gcalId, !!local.deleted]) !== before) {
+          saveEvent(local, true);
+        }
+        continue;
+      }
+
+      // 이미 .ics로 불러와 둔 같은 일정이면 새로 만들지 않고 이어 준다
+      const twin = raw.find(x => !x.deleted && !x.gcalId && x.title === p.title && x.due === p.due);
+      if (twin) {
+        twin.gcalId = g.id;
+        twin.gTime = p.time;
+        twin.gDur = p.dur;
+        twin.gdirty = false;
+        byG.set(g.id, twin);
+        saveEvent(twin, true);
+        continue;
+      }
+
+      const ev = {
+        id: "e-g-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6),
+        title: p.title, due: p.due, note: p.note,
+        gTime: p.time, gDur: p.dur, gcalId: g.id,
+        calSynced: true, gdirty: false, order: Date.now()
+      };
+      byG.set(g.id, ev);
+      saveEvent(ev, true);
+    }
+
+    // 구글에서 지워져 목록에 안 나오는 일정
+    for (const ev of readRawEvents()) {
+      if (!ev.gcalId || ev.deleted || ev.gdirty || seen.has(ev.gcalId)) continue;
+      if (ev.due && ev.due >= win.from && ev.due < win.to) {
+        ev.deleted = true;
+        delete ev.gcalId;
+        saveEvent(ev, true);
+      }
+    }
+  }
+
+  async function gPush() {
+    for (const ev of readRawEvents()) {
+      if (ev.deleted || !ev.due) {
+        let changed = !!ev.gdirty;
+        if (ev.gcalId) {
+          try { await gApi("DELETE", "/" + encodeURIComponent(ev.gcalId)); }
+          catch (e) { if (e.status !== 404 && e.status !== 410) throw e; }
+          delete ev.gcalId;
+          changed = true;
+        }
+        if (changed) { ev.gdirty = false; saveEvent(ev, true); }
+        continue;
+      }
+      if (!ev.gcalId) {
+        if (ev.calSynced && !ev.gdirty) continue;   // 캘린더에서 불러온 옛 일정은 다시 보내지 않음
+        const res = await gApi("POST", "", gBody(ev));
+        ev.gcalId = res.id;
+        ev.gdirty = false;
+        saveEvent(ev, true);
+      } else if (ev.gdirty) {
+        try {
+          await gApi("PATCH", "/" + encodeURIComponent(ev.gcalId), gBody(ev));
+        } catch (e) {
+          if (e.status !== 404 && e.status !== 410) throw e;
+          const res = await gApi("POST", "", gBody(ev));
+          ev.gcalId = res.id;
+        }
+        ev.gdirty = false;
+        saveEvent(ev, true);
+      }
+    }
+  }
+
+  async function gSync(manual) {
+    if (!gConnected()) return;
+    if (!gToken()) { gUpdateUI(); if (manual) showToast("구글 캘린더를 다시 연결해 주세요", false); return; }
+    if (gSyncing) { gAgain = true; return; }
+    gSyncing = true;
+    gUpdateUI();
+    try {
+      await gPull();       // 구글 쪽 변화를 가져오고(앱에서 고친 일정은 건드리지 않음)
+      await gPush();       // 앱에서 고친 것을 보낸다
+      localStorage.setItem(G_LAST_KEY, String(Date.now()));
+      if (manual) showToast("구글 캘린더와 동기화했어요", false);
+    } catch (e) {
+      if (e && e.status === 401) showToast("구글 캘린더를 다시 연결해 주세요", false);
+      else if (manual) showToast("동기화하지 못했어요. 잠시 뒤 다시 해 주세요", false);
+    } finally {
+      gSyncing = false;
+      render();
+      gUpdateUI();
+      if (gAgain) { gAgain = false; scheduleGSync(); }
+    }
+  }
+
+  function scheduleGSync() {
+    if (!gConnected()) return;
+    clearTimeout(gTimer);
+    gTimer = setTimeout(() => gSync(false), 1500);
+  }
+
+  function gUpdateUI() {
+    const on = gConnected();
+    const tok = !!gToken();
+    const status = document.getElementById("gcalStatus");
+    const conn = document.getElementById("gcalConnectBtn");
+    const syncBtn = document.getElementById("gcalSyncBtn");
+    const off = document.getElementById("gcalDisconnectBtn");
+    if (!status) return;
+    if (!on) {
+      status.textContent = "연결 안 됨";
+      conn.hidden = false;
+      conn.textContent = "구글 캘린더 연결";
+      syncBtn.hidden = true;
+      off.hidden = true;
+    } else if (!tok) {
+      status.textContent = "다시 연결 필요";
+      conn.hidden = false;
+      conn.textContent = "다시 연결";
+      syncBtn.hidden = true;
+      off.hidden = false;
+    } else {
+      const last = Number(localStorage.getItem(G_LAST_KEY) || 0);
+      status.textContent = gSyncing ? "동기화 중…" : (last ? "연결됨 · " + kstTimeOf(last) + " 동기화" : "연결됨");
+      conn.hidden = true;
+      syncBtn.hidden = false;
+      syncBtn.disabled = gSyncing;
+      off.hidden = false;
+    }
+    const calBtn = document.getElementById("openCalBtn");
+    if (calBtn) calBtn.textContent = (on && !tok) ? "캘린더 ⟳" : "캘린더";
+  }
+
+  function gInit() {
+    document.getElementById("gcalConnectBtn").addEventListener("click", () => {
+      const first = !gConnected();
+      gAuth(first ? "consent" : "")
+        .then(() => { gUpdateUI(); showToast("구글 캘린더를 연결했어요", false); gSync(false); })
+        .catch(() => { gUpdateUI(); showToast("구글 로그인을 마치지 못했어요", false); });
+    });
+    document.getElementById("gcalSyncBtn").addEventListener("click", () => gSync(true));
+    document.getElementById("gcalDisconnectBtn").addEventListener("click", () => {
+      const t = gToken();
+      if (t && window.google && google.accounts && google.accounts.oauth2) {
+        try { google.accounts.oauth2.revoke(t, () => {}); } catch (e) {}
+      }
+      localStorage.removeItem(G_ON_KEY);
+      localStorage.removeItem(G_TOKEN_KEY);
+      gUpdateUI();
+      render();
+      showToast("구글 캘린더 연결을 해제했어요", false);
+    });
+    document.getElementById("openCalBtn").addEventListener("click", () => {
+      gUpdateUI();
+      loadGis().catch(() => {});           // 로그인 창이 막히지 않게 미리 불러 둔다
+    });
+
+    // 앱을 다시 볼 때, 그리고 5분마다 자동으로 맞춘다
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) gSync(false);
+    });
+    setInterval(() => { if (!document.hidden) gSync(false); }, 5 * 60000);
+
+    gUpdateUI();
+    if (gConnected()) {
+      if (gToken()) gSync(false);
+      else loadGis().catch(() => {});      // 다시 연결 버튼을 바로 쓸 수 있게 미리 불러 둔다
+    }
+  }
+
   // ── 날짜가 바뀌면 다시 계산 ──
   function checkDayChange() {
     if (kstTodayStr() !== todayStr) render();
@@ -3350,6 +3730,7 @@
   setInterval(checkDayChange, 60000);
 
   render();
+  gInit();
 
   // ── 앱처럼 설치해 쓰기 위한 서비스 워커 ──
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {

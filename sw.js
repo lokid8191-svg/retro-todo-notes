@@ -1,5 +1,5 @@
 /* Task — 오프라인에서도 열리고 앱처럼 설치되게 하는 서비스 워커 */
-const CACHE = "todo-notes-v5";
+const CACHE = "todo-notes-v6";
 const ASSETS = [
   "./",
   "./index.html",
@@ -29,6 +29,8 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
+  // 구글 로그인·캘린더 API 같은 다른 주소는 건드리지 않는다(캐시하면 옛 일정이 보임)
+  if (new URL(req.url).origin !== self.location.origin) return;
 
   if (req.mode === "navigate") {
     // 화면은 네트워크를 먼저 보고, 안 되면 캐시로 연다
