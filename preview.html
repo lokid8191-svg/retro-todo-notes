@@ -25,7 +25,8 @@
   }
 
   // 샘플 데이터(개인정보 없음) — 레이아웃 판단용
-  if (q.get('seed') === '1') {
+  if (q.get('seed') === '1' || q.get('seed') === '2') {
+    var many = q.get('seed') === '2';
     var sample = {
       'ev:demo-a': { id: 'demo-a', title: '팀 주간 미팅', due: today, note: '15:00 온라인', calSync: false, calSynced: false, order: 1 },
       'ev:demo-b': { id: 'demo-b', title: '치과 예약', due: today, note: '19:30 탄현역 근처', calSync: false, calSynced: false, order: 2 },
@@ -37,6 +38,13 @@
       'sub:demo-5': { id: 'demo-5', eventId: 'demo-a', title: '안건 정리', done: false, createdAt: 5 }
     };
     Object.keys(sample).forEach(function (k) { localStorage.setItem(k, JSON.stringify(sample[k])); });
+    if (many) {
+      for (var i = 1; i <= 12; i++) {
+        localStorage.setItem('sub:many-' + i, JSON.stringify({
+          id: 'many-' + i, eventId: '', title: '테스트 할 일 ' + i, done: false, date: today, createdAt: 10 + i
+        }));
+      }
+    }
   }
 
   var only = q.get('only');
