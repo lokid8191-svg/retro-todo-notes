@@ -1164,6 +1164,18 @@
     color: var(--ink-2);
   }
 
+  /* 지난 날짜 노트 — 일정 제목에 취소선, 종이 카드는 살짝만 흐리게
+     (세부일정·메모는 그대로 읽을 수 있게 두고 제목만 지나간 표시) */
+  .bignote.is-past .bnev {
+    opacity: 0.82;
+  }
+
+  .bignote.is-past .bnev-t {
+    color: var(--ink-2);
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+  }
+
   .bignote[role="button"] {
     cursor: pointer;
   }
@@ -1631,8 +1643,23 @@
     font-weight: 500;
   }
 
+  /* 지난 날짜 — 제목에 취소선을 긋고 행 전체를 흐리게.
+     고른 날짜(is-sel)는 검은 바탕이 살아 있도록 덜 흐리게 둔다. */
+  .srow.is-past {
+    opacity: 0.55;
+  }
+
   .srow.is-past .srow-d {
     color: var(--ink-2);
+  }
+
+  .srow.is-past:not(.is-nil) .srow-t {
+    text-decoration: line-through;
+    text-decoration-thickness: 1.5px;
+  }
+
+  .srow.is-past.is-sel {
+    opacity: 0.82;
   }
 
   /* 고른 날짜 — 검은 바탕 + 크림 글자 */
